@@ -1,3 +1,4 @@
+import type { DemoResponse } from './demo/server'
 import type { Filters, GraphView, Job, SearchHit, SourceInfo, SourceName } from './types'
 
 /** Error with the message the API put in its `detail` field. */
@@ -11,10 +12,21 @@ export class ApiError extends Error {
   }
 }
 
+/** The static demo build: the same requests are answered in the browser by `demo/server.ts`. */
+export const DEMO = import.meta.env.VITE_DEMO === 'true'
+
+async function send(path: string, init?: RequestInit): Promise<Response | DemoResponse> {
+  if (import.meta.env.VITE_DEMO === 'true') {
+    const { demoFetch } = await import('./demo/server')
+    return demoFetch(path, init)
+  }
+  return fetch(path, init)
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response
+  let response: Response | DemoResponse
   try {
-    response = await fetch(path, init)
+    response = await send(path, init)
   } catch {
     throw new ApiError(0, 'Cannot reach the CiteMap server. Is the backend running?')
   }
@@ -79,6 +91,13 @@ export function exportUrl(
   filters: Filters,
 ): string {
   return `${graphPath(source, seedId)}/export.${format}?${filterParams(filters)}`
+}
+
+/** Contents of an export file, for showing or copying it instead of downloading. */
+export async function getExportText(url: string): Promise<string> {
+  const response = await send(url)
+  if (!response.ok) throw new ApiError(response.status, `Export failed with HTTP ${response.status}`)
+  return response.text()
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

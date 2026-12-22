@@ -1,8 +1,7 @@
 # CiteMap
 
 [![CI](https://github.com/verozroke/citemap-app/actions/workflows/ci.yml/badge.svg)](https://github.com/verozroke/citemap-app/actions/workflows/ci.yml)
-check
-check2
+
 CiteMap is an interactive citation network explorer. You start from one paper
 (the _seed_). CiteMap collects the papers it cites and the papers that cite it,
 ranks them by influence with PageRank, groups them into topic clusters and
@@ -31,6 +30,8 @@ published library [citemap-core](https://github.com/verozroke/citemap-core).
   number of papers (the most influential papers are kept first).
 - **Export.** Ranking as CSV, the current graph as JSON, the picture as PNG.
 - **Shareable views.** The source and seed paper are kept in the address bar.
+- **Phone layout.** The graph fills the screen; search, filters and the ranking
+  open from a bottom bar, paper details as a sheet over the graph.
 
 | Paper details                                        | Timeline layout                            |
 | ---------------------------------------------------- | ------------------------------------------ |
@@ -70,6 +71,24 @@ npm run dev                      # http://localhost:5173, proxies /api to :8000
 To run everything from one server instead, build the frontend once
 (`npm run build` in `frontend/`) and start `citemap-api`: it serves
 `frontend/dist` at <http://127.0.0.1:8000>.
+
+## Static demo without a server
+
+```bash
+cd frontend
+VITE_DEMO=true npm run build     # dist/ works on any static hosting
+```
+
+On Vercel or Netlify: root directory `frontend`, build command `npm run build`,
+output directory `dist`, environment variable `VITE_DEMO=true`.
+
+`frontend/src/demo/server.ts` answers the API requests in the browser: search,
+jobs, filters and export over the synthetic dataset. `networks.json` holds the
+networks of all 100 demo papers as analysed by the real backend, and the tests
+compare the answers with recorded ones (`api-samples.json`). After changing the
+dataset or the analysis, rebuild both files with
+`python backend/scripts/export_demo_graphs.py`. Live OpenAlex search needs the
+server. Without the variable none of this gets into the build.
 
 ## Configuration
 
@@ -119,9 +138,9 @@ React + Cytoscape.js  ──HTTP/JSON──▶  FastAPI routes
                    Repository (SQLite): cached analysed networks and jobs
 ```
 
-The design follows the architecture adjustments proposed in Assignment 2:
+Main design decisions:
 
-| Adjustment                                        | Where it is implemented                                                     |
+| Decision                                          | Where it is implemented                                                     |
 | ------------------------------------------------- | --------------------------------------------------------------------------- |
 | A1 Ports and adapters for data sources            | `DataSource` protocol with `DemoSource` and `OpenAlexSource` (`sources.py`) |
 | A2 Background jobs with a status endpoint         | `JobRunner` (`jobs.py`), `POST /api/graphs` and `GET /api/jobs/{id}`        |
@@ -135,10 +154,12 @@ The design follows the architecture adjustments proposed in Assignment 2:
 backend/
   src/citemap_api/     FastAPI app, data sources, analysis, clustering, storage
   src/citemap_api/data demo_network.json (synthetic, generated)
-  scripts/             generate_demo_data.py (reproducible generator, seed 42)
+  scripts/             generate_demo_data.py (reproducible generator, seed 42),
+                       export_demo_graphs.py (data of the static demo)
   tests/               pytest suite (no network access needed)
 frontend/
   src/                 React components, API client, graph helpers
+  src/demo/            the API in the browser, for the static demo
   src/**/*.test.ts(x)  Vitest and Testing Library tests
 docs/screenshots/      images used in this README
 Dockerfile             multi-stage build: test targets, frontend, wheels, runtime

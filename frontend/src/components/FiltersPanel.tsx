@@ -11,11 +11,15 @@ interface Props {
 function parseYear(value: string): number | null {
   if (!value.trim()) return null
   const year = Number.parseInt(value, 10)
-  return Number.isNaN(year) ? null : year
+  return Number.isNaN(year) ? null : Math.min(3000, Math.max(0, year)) // the range the API accepts
 }
 
 export default function FiltersPanel({ filters, clusters, summary, onChange }: Props) {
   const selected = new Set(filters.clusters ?? clusters.map((c) => c.id))
+
+  // A network of 60 papers needs no slider up to 500.
+  const maxLimit = Math.min(500, Math.max(20, Math.ceil(summary.papers / 10) * 10))
+  const limit = Math.min(filters.limit, maxLimit)
 
   function toggleCluster(id: number) {
     const next = new Set(selected)
@@ -73,21 +77,21 @@ export default function FiltersPanel({ filters, clusters, summary, onChange }: P
           min={0}
           value={filters.minCitations}
           onChange={(e) =>
-            onChange({ ...filters, minCitations: Math.max(0, Number(e.target.value) || 0) })
+            onChange({ ...filters, minCitations: Math.max(0, Math.trunc(Number(e.target.value)) || 0) })
           }
         />
       </label>
 
       <label className="field">
         <span>
-          Show at most <strong>{filters.limit}</strong> papers
+          Show at most <strong>{limit}</strong> papers
         </span>
         <input
           type="range"
           min={10}
-          max={500}
+          max={maxLimit}
           step={10}
-          value={filters.limit}
+          value={limit}
           aria-label="Maximum number of papers"
           onChange={(e) => onChange({ ...filters, limit: Number(e.target.value) })}
         />
@@ -100,6 +104,8 @@ export default function FiltersPanel({ filters, clusters, summary, onChange }: P
             <input
               type="checkbox"
               checked={selected.has(cluster.id)}
+              // No topic at all is not a view, so the last one stays ticked.
+              disabled={selected.size === 1 && selected.has(cluster.id)}
               onChange={() => toggleCluster(cluster.id)}
             />
             <span className="swatch" style={{ background: clusterColor(cluster.id) }} />

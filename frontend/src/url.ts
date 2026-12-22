@@ -15,5 +15,9 @@ export function readUrl(search: string = window.location.search): UrlState {
 
 export function writeUrl(source: SourceName, seed: string): void {
   const params = new URLSearchParams({ source, seed })
-  window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
+  try {
+    window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
+  } catch {
+    // Embedded previews may forbid changing the address; the app works without it.
+  }
 }

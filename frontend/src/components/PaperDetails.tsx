@@ -15,7 +15,9 @@ export default function PaperDetails({ paper, cluster, isCurrentSeed, onExplore,
       <div className="panel__header">
         <span className="eyebrow">{paper.is_seed ? 'Seed paper' : `Rank #${paper.rank}`}</span>
         <button type="button" className="icon-button" aria-label="Close details" onClick={onClose}>
-          ×
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 4l10 10M14 4L4 14" />
+          </svg>
         </button>
       </div>
       <h2 id="details-title" className="details__title">

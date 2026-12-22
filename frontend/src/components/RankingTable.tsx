@@ -14,7 +14,7 @@ export default function RankingTable({ nodes, onSelect, top = 15 }: Props) {
       <h2 id="ranking-title" className="panel__title">
         Most influential papers
       </h2>
-      <p className="muted small">Ranked by PageRank within the network. Click a row for details.</p>
+      <p className="muted small">Ranked by PageRank within the network. Pick a paper for details.</p>
       <table className="ranking">
         <thead>
           <tr>

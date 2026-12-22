@@ -42,6 +42,7 @@ p {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
 }
 
 /* -- top bar ------------------------------------------------------------ */
@@ -260,18 +261,14 @@ p {
 }
 
 .panel__title {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .eyebrow {
   font-size: 12px;
   font-weight: 600;
   color: var(--primary);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
 }
 
 .muted {
@@ -372,8 +369,13 @@ p {
 .icon-button {
   border: 0;
   background: none;
-  font-size: 20px;
-  line-height: 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  border-radius: 6px;
   cursor: pointer;
   color: var(--muted);
 }
@@ -586,31 +588,266 @@ p {
   gap: 6px;
 }
 
-/* -- narrow screens ----------------------------------------------------- */
-@media (max-width: 1100px) {
-  .app {
-    height: auto;
-  }
+/* Groups of panels; on wide screens they simply stack inside the side columns. */
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 
+.pane--hint,
+.tabs {
+  display: none;
+}
+
+/* -- export preview (static demo) ---------------------------------------- */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(17, 24, 39, 0.45);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(720px, 100%);
+  max-height: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.dialog__title {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.dialog__text {
+  width: 100%;
+  height: 50vh;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  white-space: pre;
+  resize: none;
+}
+
+.dialog__image {
+  width: 100%;
+  height: 50vh;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.dialog .button-row {
+  align-items: center;
+}
+
+:is(.button, .segmented__item, .tabs__item, .link-button, .icon-button, .hit, .ranking__paper):focus-visible {
+  outline: 2px solid #9cc3e6;
+  outline-offset: 2px;
+}
+
+/* -- medium screens: slimmer columns -------------------------------------- */
+@media (max-width: 1200px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: 270px minmax(0, 1fr) 290px;
+  }
+}
+
+/* -- phones and tablets: the graph fills the screen, panes slide over it --- */
+@media (max-width: 900px) {
+  .topbar {
+    padding: 8px 12px;
+    gap: 8px;
   }
 
-  .sidebar,
-  .inspector {
-    border: 0;
-    overflow: visible;
-  }
-
-  .stage__canvas {
-    min-height: 70vh;
+  .brand {
+    gap: 8px;
+    min-width: 0;
   }
 
   .brand p {
     display: none;
   }
 
+  .topbar .segmented__item {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+
+  .layout {
+    position: relative;
+    display: block;
+  }
+
+  /* The graph keeps its size under the panes, so Cytoscape never has to lay out in a hidden box. */
   .stage {
-    order: -1;
+    position: absolute;
+    inset: 0;
+  }
+
+  .stage__toolbar {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .toolbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .stage__canvas {
+    min-height: 0;
+  }
+
+  .axis-hint {
+    right: 14px;
+  }
+
+  .sidebar,
+  .inspector {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    border: 0;
+    padding: 12px;
+    background: var(--bg);
+  }
+
+  .pane {
+    display: none;
+  }
+
+  .layout:is([data-pane='search'], [data-pane='filters']) .sidebar,
+  .layout[data-pane='papers'] .inspector,
+  .layout[data-pane='search'] .pane--search,
+  .layout[data-pane='filters'] .pane--filters {
+    display: flex;
+  }
+
+  /* A tapped paper opens as a sheet over the lower part of the graph. */
+  .layout[data-pane='graph'] .inspector.has-selection {
+    display: flex;
+    inset: auto 0 0;
+    max-height: 56%;
+    padding: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 14px 14px 0 0;
+    background: var(--surface);
+    box-shadow: 0 -6px 20px rgba(17, 24, 39, 0.12);
+  }
+
+  .has-selection .panel {
+    border: 0;
+  }
+
+  .has-selection .panel__header {
+    position: sticky;
+    top: 0;
+    margin: -14px -14px 0;
+    padding: 6px 14px;
+    background: var(--surface);
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .tabs__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .tabs__item.is-active {
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  /* Finger-sized controls; 16px text keeps phone browsers from zooming into inputs. */
+  .input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .button,
+  .segmented--small .segmented__item {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: 14px;
+  }
+
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .link-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .cluster {
+    min-height: 44px;
+  }
+
+  .cluster input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .field input[type='range'] {
+    width: 100%;
+    height: 44px;
+    margin: 0;
+  }
+
+  .hits {
+    max-height: none;
+  }
+
+  .ranking__paper {
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 0;
+  }
+
+  .ranking td {
+    vertical-align: middle;
+  }
+
+  .ranking__paper {
+    align-items: center;
+  }
+
+  .ranking__paper .swatch {
+    margin-top: 0;
+  }
+
+  .legend-list,
+  .details__abstract {
+    font-size: 14px;
   }
 }

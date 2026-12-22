@@ -24,6 +24,19 @@ interface Props {
   ref?: Ref<GraphCanvasHandle>
 }
 
+/** Below this width the paper details cover the lower part of the graph (see index.css). */
+const NARROW = '(max-width: 900px)'
+
+/** Bring the selected node into view when it is outside the canvas or under the details sheet. */
+function reveal(cy: Core, node: cytoscape.NodeSingular) {
+  const width = cy.width()
+  const height = window.matchMedia?.(NARROW).matches ? cy.height() * 0.42 : cy.height()
+  const { x, y } = node.renderedPosition()
+  const margin = 40
+  if (x > margin && x < width - margin && y > margin && y < height - margin) return
+  cy.animate({ panBy: { x: width / 2 - x, y: height / 2 - y } }, { duration: 250 })
+}
+
 interface Hover {
   x: number
   y: number
@@ -157,6 +170,8 @@ export default function GraphCanvas({ nodes, links, selectedId, onSelect, layout
       neighbourhood.edges().addClass('highlighted')
       node.addClass('selected')
     })
+    const chosen = selectedId ? cy.getElementById(selectedId) : null
+    if (chosen?.nonempty()) reveal(cy, chosen)
   }, [selectedId, nodes, links, layout])
 
   useImperativeHandle(ref, () => ({

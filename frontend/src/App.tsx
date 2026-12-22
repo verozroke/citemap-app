@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { exportUrl, getSources } from './api'
+import { DEMO, exportUrl, getSources } from './api'
 import ExportPanel from './components/ExportPanel'
 import FiltersPanel from './components/FiltersPanel'
 import GraphCanvas, { type GraphCanvasHandle, type LayoutMode } from './components/GraphCanvas'
@@ -16,6 +16,16 @@ const FALLBACK_SOURCES: SourceInfo[] = [
   { name: 'openalex', label: 'OpenAlex (live, needs internet)', example: 'W2741809807' },
 ]
 
+/** On narrow screens one pane is shown at a time and picked in the bottom bar. */
+const PANES = [
+  { id: 'graph', label: 'Graph', icon: 'M4 13a2 2 0 1 0 0 .1M14 5a2 2 0 1 0 0 .1M14 15a2 2 0 1 0 0 .1M7.6 11.6l4.8-4.8M8 13.5l4 1' },
+  { id: 'search', label: 'Search', icon: 'M9 14.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM13 13l4 4' },
+  { id: 'filters', label: 'Filters', icon: 'M3 5h14M5.5 10h9M8 15h4' },
+  { id: 'papers', label: 'Papers', icon: 'M7 5h10M7 10h10M7 15h10M3 5h.01M3 10h.01M3 15h.01' },
+] as const
+
+type Pane = (typeof PANES)[number]['id']
+
 const STATUS_TEXT = {
   queued: 'Waiting for a worker',
   running: 'Fetching papers and building the graph',
@@ -29,6 +39,7 @@ export default function App() {
   const [source, setSource] = useState<SourceName>(initial.source)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [layout, setLayout] = useState<LayoutMode>('force')
+  const [pane, setPane] = useState<Pane>('graph')
   const canvas = useRef<GraphCanvasHandle>(null)
   const { active, filters, setFilters, view, job, phase, error, open } = useGraph()
 
@@ -40,6 +51,7 @@ export default function App() {
 
   useEffect(() => {
     if (initial.seed) void open(initial.source, initial.seed)
+    else if (DEMO) void open('demo', FALLBACK_SOURCES[0].example) // a graph right away
   }, [initial, open])
 
   useEffect(() => {
@@ -48,6 +60,7 @@ export default function App() {
 
   const explore = (id: string, from: SourceName = source) => {
     setSelectedId(null)
+    setPane('graph')
     void open(from, id)
   }
 
@@ -55,13 +68,9 @@ export default function App() {
   const example = sources.find((s) => s.name === source)?.example ?? ''
   const busy = phase === 'building' || phase === 'loading'
 
-  function downloadPng() {
-    const data = canvas.current?.exportPng()
-    if (!data || !active) return
-    const link = document.createElement('a')
-    link.href = data
-    link.download = `citemap-${active.seedId}.png`
-    link.click()
+  function selectFromList(id: string) {
+    setSelectedId(id)
+    setPane('graph')
   }
 
   return (
@@ -74,14 +83,27 @@ export default function App() {
             <p>Interactive citation network explorer</p>
           </div>
         </div>
-        <SourceToggle sources={sources} value={source} onChange={setSource} />
+        <SourceToggle
+          sources={sources}
+          value={source}
+          onChange={(next) => {
+            setSource(next)
+            setPane('search')
+          }}
+        />
       </header>
 
-      <main className="layout">
+      <main className="layout" data-pane={pane}>
         <aside className="sidebar">
-          <SearchPanel key={source} source={source} example={example} onPick={(id) => explore(id)} />
-          {view && (
-            <>
+          <div className="pane pane--search">
+            {DEMO && source === 'openalex' ? (
+              <LiveOnly onBack={() => setSource('demo')} />
+            ) : (
+              <SearchPanel key={source} source={source} example={example} onPick={(id) => explore(id)} />
+            )}
+          </div>
+          {view ? (
+            <div className="pane pane--filters">
               <FiltersPanel
                 filters={filters}
                 clusters={view.clusters}
@@ -91,9 +113,12 @@ export default function App() {
               <ExportPanel
                 csvUrl={exportUrl(view.source, view.seed_id, 'csv', filters)}
                 jsonUrl={exportUrl(view.source, view.seed_id, 'json', filters)}
-                onPng={downloadPng}
+                fileName={`citemap-${view.seed_id}`}
+                getPng={() => canvas.current?.exportPng() ?? null}
               />
-            </>
+            </div>
+          ) : (
+            <p className="pane pane--filters pane--hint muted">Open a graph first, then filter it here.</p>
           )}
         </aside>
 
@@ -154,12 +179,14 @@ export default function App() {
                 <div className="empty">
                   <h2>Start from one paper</h2>
                   <p>
-                    Search for a paper on the left. CiteMap collects the papers it cites and the
+                    Search for a paper or open the example. CiteMap collects the papers it cites and the
                     papers citing it, ranks them with PageRank and groups them into topics.
                   </p>
-                  <button type="button" className="button button--primary" onClick={() => explore(example)}>
-                    Open example {example}
-                  </button>
+                  {example && (
+                    <button type="button" className="button button--primary" onClick={() => explore(example)}>
+                      Open example {example}
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -174,12 +201,15 @@ export default function App() {
                 <div className="alert alert--error" role="alert">
                   <strong>Could not build the graph.</strong> {error}
                 </div>
+                <button type="button" className="button" onClick={() => explore(FALLBACK_SOURCES[0].example, 'demo')}>
+                  Open demo paper {FALLBACK_SOURCES[0].example}
+                </button>
               </div>
             )}
           </div>
         </section>
 
-        <aside className="inspector">
+        <aside className={selected ? 'inspector has-selection' : 'inspector'}>
           {selected && view ? (
             <PaperDetails
               paper={selected}
@@ -188,21 +218,67 @@ export default function App() {
               onExplore={(id) => explore(id, view.source)}
               onClose={() => setSelectedId(null)}
             />
-          ) : view ? (
-            <RankingTable nodes={view.nodes} onSelect={setSelectedId} />
           ) : (
-            <section className="panel">
-              <h2 className="panel__title">How to read the graph</h2>
-              <ul className="legend-list">
-                <li>Each circle is a paper; an arrow points from a citing paper to the cited one.</li>
-                <li>Bigger circles have higher PageRank, i.e. more influence in this network.</li>
-                <li>Colours are topic clusters found from titles and abstracts.</li>
-                <li>The seed paper has a dark outline.</li>
-              </ul>
-            </section>
+            <>
+              {view && <RankingTable nodes={view.nodes} onSelect={selectFromList} />}
+              <HowToRead />
+            </>
           )}
         </aside>
       </main>
+
+      <nav className="tabs" aria-label="Sections">
+        {PANES.map(({ id, label, icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={pane === id ? 'tabs__item is-active' : 'tabs__item'}
+            aria-current={pane === id ? 'page' : undefined}
+            onClick={() => {
+              if (id === 'papers') setSelectedId(null)
+              setPane(id)
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={icon} />
+            </svg>
+            {label}
+          </button>
+        ))}
+      </nav>
     </div>
+  )
+}
+
+function HowToRead() {
+  return (
+    <section className="panel">
+      <h2 className="panel__title">How to read the graph</h2>
+      <ul className="legend-list">
+        <li>Each circle is a paper; an arrow points from a citing paper to the cited one.</li>
+        <li>Bigger circles have higher PageRank, i.e. more influence in this network.</li>
+        <li>Colours are topic clusters found from titles and abstracts.</li>
+        <li>The seed paper has a dark outline.</li>
+      </ul>
+    </section>
+  )
+}
+
+/** Shown in the static demo, where nothing can ask OpenAlex for data. */
+function LiveOnly({ onBack }: { onBack: () => void }) {
+  return (
+    <section className="panel" aria-labelledby="live-title">
+      <h2 id="live-title" className="panel__title">
+        OpenAlex needs the server
+      </h2>
+      <p>
+        In the full version you search real papers by title, DOI or OpenAlex id, and the CiteMap
+        server fetches their citations live. This demo runs entirely in your browser, so it only
+        has the 100 synthetic papers.
+      </p>
+      <button type="button" className="button button--primary" onClick={onBack}>
+        Search demo papers
+      </button>
+    </section>
   )
 }
